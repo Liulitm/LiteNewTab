@@ -1,0 +1,14 @@
+# 依赖与构建产物
+node_modules/
+*.tgz
+npm-debug.log*
+
+# 运行时与系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# 本地打包出来的中间文件
+*.crx
+*.pem

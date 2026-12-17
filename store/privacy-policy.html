@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lite New Tab 隐私政策</title>
+<style>
+  body { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; font: 15px/1.75 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: #1c2026; background: #fff; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; }
+  p, li { margin: 6px 0; }
+  ul { padding-left: 22px; }
+  .meta { color: #5b6470; font-size: 13px; margin-bottom: 20px; }
+  code { background: #f1f3f5; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Lite New Tab 隐私政策</h1>
+<p class="meta">生效日期：2026 年 12 月 17 日</p>
+
+<p>Lite New Tab（以下简称“本扩展”）是一个新标签页扩展。本政策说明本扩展如何处理用户数据。</p>
+
+<h2>我们收集哪些数据</h2>
+<p>本扩展不运营服务器，不收集、不上传、不出售用户个人数据，也不包含任何统计或广告组件。</p>
+<p>以下数据只保存在用户设备的本地存储中，不会同步到云端，也不会发送给开发者：</p>
+<ul>
+  <li>扩展设置（外观、搜索框、宫格、便签、Dock、壁纸等选项）</li>
+  <li>用户添加的网站、文件夹、Dock 项和搜索引擎配置</li>
+  <li>便签内容</li>
+  <li>搜索历史</li>
+  <li>图标缓存和用户上传的自定义图标</li>
+  <li>壁纸图片和当前壁纸选择</li>
+</ul>
+<p>用户可以通过设置页的「数据」导出或导入备份压缩包，也可以随时清除这些本地数据。卸载扩展时，浏览器会一并清除扩展的本地数据。</p>
+
+<h2>哪些情况下数据会离开本机</h2>
+<p>为了完成用户明确触发的功能，本扩展会向以下第三方发出网络请求：</p>
+<ul>
+  <li><strong>搜索与搜索建议</strong>：当用户在搜索框输入关键词时，关键词会发送给当前选中的搜索引擎（必应、Google、百度、DuckDuckGo 或用户自己添加的搜索引擎），用于获取搜索结果页或候选词。发送内容适用该搜索引擎自己的隐私政策。</li>
+  <li><strong>网站图标</strong>：扩展会请求 <code>api.iconify.design</code> 获取常见网站的内置矢量图标；当用户授权可选的「读取网站」权限后，扩展会读取用户添加的网站页面，查找其中声明的图标地址，该读取只用于挑选图标，不会上传网页内容；当上述来源取不到图标时，扩展会请求 <code>favicon.im</code>、<code>favicon.so</code> 获取图标；扩展也会使用浏览器本地的 <code>/_favicon/</code> 图标缓存，这项不联网。</li>
+  <li><strong>自定义搜索引擎建议接口</strong>：如果用户为自定义引擎填写了建议接口并授权，输入关键词时会向该接口发送搜索词。</li>
+</ul>
+<p>除上述请求外，本扩展不会向任何服务器发送数据。</p>
+
+<h2>权限说明</h2>
+<ul>
+  <li><code>storage</code>：在本机保存上述设置和数据。</li>
+  <li><code>favicon</code>：读取浏览器本地图标缓存。</li>
+  <li>固定域名权限：仅用于内置图标服务和内置搜索引擎的建议接口。</li>
+  <li>可选的全站读取权限（<code>*://*/*</code>）：默认不授予，只有在用户在「设置 → 宫格 → 网站图标」点击「读取网站图标」时才会申请，用于读取用户添加的网站页面中的图标声明。用户可以随时在同一位置撤销。</li>
+</ul>
+<p>本扩展不会向网页注入脚本，不会修改网页内容，不会读取用户的浏览历史、书签、密码、表单内容或剪贴板。</p>
+
+<h2>儿童隐私</h2>
+<p>本扩展不面向儿童收集个人信息，也不收集任何个人信息。</p>
+
+<h2>政策变更</h2>
+<p>如果本扩展的数据处理方式发生变化，会在本页面更新隐私政策并修改生效日期。</p>
+
+<h2>联系方式</h2>
+<p>如对本政策有疑问，请通过扩展商店页面提供的联系邮箱或项目仓库提交反馈。</p>
+</body>
+</html>

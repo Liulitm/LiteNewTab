@@ -1,0 +1,1233 @@
+:root {
+  --search-w: 620px;
+  --search-h: 46px;
+  --search-opacity: .72;
+  --search-fx: .9;
+  --search-blur: 0px;
+  --search-radius: 23px;
+  /* 阴影浓度（0 到 1），设置里可调 */
+  --search-shadow: .18;
+  --dock-shadow: .28;
+  --note-shadow: .34;
+  /* 这两个是视口高度的倍数（不带单位），用的时候乘 1vh。
+     存百分比而不是像素，换显示器时相对位置不会跑偏 */
+  --search-bottom: 0;
+  --dock-offset: 1.5;
+  --dock-icon: 52px;
+  --dock-gap: 10px;
+  --dock-pad-x: 12px;
+  --dock-pad-y: 10px;
+  --dock-opacity: .55;
+  --dock-anim: 320ms;
+  --dock-radius: 32px;
+  --grid-cols: 8;
+  --icon-size: 64px;
+  --grid-gap: 18px;
+  --wall-blur: 0px;
+  --wall-dim: .22;
+  --wall-fit: cover;
+  --wall-pos: center;
+  --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --accent: #4f8cff;
+  --panel-bg: 18, 20, 26;
+  --panel-solid: rgba(22, 24, 30, .94);
+  --panel-fg: #eef1f5;
+  --muted: #9aa3af;
+  --line: rgba(255, 255, 255, .1);
+
+  /* 直接压在壁纸上的元素（图标底板、图标名字、空状态提示）。配色是深色时用白，浅色时用黑 */
+  --on-wall: 255, 255, 255;
+  /* 压在壁纸上的文字描一圈边才看得清：深色配色下是黑边，浅色配色下是白边 */
+  --on-wall-shadow: rgba(0, 0, 0, .65);
+  /* 图标底板、文件夹底板、Dock 和右上角按钮、搜索框的描边（rgb 三元组，用的时候自己配透明度） */
+  --on-wall-glass: 255, 255, 255;
+  --on-wall-edge: 255, 255, 255;
+}
+
+:root[data-theme="light"] {
+  --accent: #2f6fed;
+  --panel-bg: 255, 255, 255;
+  --panel-solid: rgba(255, 255, 255, .95);
+  --panel-fg: #1c2026;
+  --muted: #5c6672;
+  --line: rgba(0, 0, 0, .1);
+
+  --on-wall: 20, 24, 30;
+  --on-wall-shadow: rgba(255, 255, 255, .85);
+  --on-wall-glass: 255, 255, 255;
+  --on-wall-edge: 0, 0, 0;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+/* 第一帧的底色：boot.js 赶在页面第一次画出来之前把壁纸主色写进 --boot-color，读不到就用默认深色 */
+html { background: var(--boot-color, #101216); }
+
+/* 启动阶段：设置和壁纸还没从存储里读出来，先不画内容，露出 html 的底色（壁纸主色，由 boot.js 填）。
+   用 visibility 而不是 display:none，是为了隐藏期间壁纸图片照常开始加载，揭开时不用再等。 */
+html.booting body { visibility: hidden; }
+
+body {
+  overflow: hidden;
+  font-family: var(--font);
+  color: rgb(var(--on-wall));
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+[hidden] { display: none !important; }
+
+/* ---------- 壁纸 ---------- */
+#wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  /* 图片没铺满（contain）或开了模糊时露出的边角用壁纸主色，而不是一块深色 */
+  background: var(--boot-color, #101216);
+}
+
+.wall-layer {
+  position: absolute;
+  /* 只在开了模糊时往外扩，给模糊留出边；不模糊就严丝合缝铺满，图片不会被裁掉 */
+  inset: calc(var(--wall-blur) * -2);
+  background-size: var(--wall-fit);
+  background-position: var(--wall-pos);
+  background-repeat: no-repeat;
+  filter: blur(var(--wall-blur));
+  transition: opacity .5s ease;
+}
+
+#wall-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: var(--wall-dim);
+  transition: opacity .2s;
+}
+
+body.no-wall-transition .wall-layer { transition: none; }
+
+/* ---------- 主体 ---------- */
+#stage {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  /* 下内边距留 120px 给 Dock */
+  padding: 8vh 24px 120px;
+}
+
+/* 简洁模式：隐藏宫格。搜索框是文档流里的第一项，隐藏宫格后它自然留在原位，不会被 flex 居中拽走。 */
+body.minimal .grid-wrap { display: none; }
+
+/* ---------- 搜索框 ---------- */
+.search {
+  position: relative;
+  width: min(var(--search-w), 92vw);
+  height: var(--search-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--search-radius);
+  background: rgba(var(--panel-bg), var(--search-opacity));
+  /* 边框和阴影跟着透明度一起变淡，拉到 0 时就是纯透明的一行字 */
+  border: 1px solid rgba(var(--on-wall-edge), calc(.12 * var(--search-fx)));
+  box-shadow: 0 6px 30px rgba(0, 0, 0, calc(var(--search-shadow) * var(--search-fx)));
+  /* 背景模糊默认不开：它会把壁纸糊成一片白，透明度低的时候看起来跟不透明一样。
+     只有在设置里把「背景模糊」调大于 0 才生效。 */
+  backdrop-filter: blur(var(--search-blur));
+}
+
+/* 手动指定了「离底边距离」时，搜索框脱离文档流贴着页面底边摆放。
+   只在简洁模式下生效：简洁模式没有宫格，搜索框放在哪都不会挡住东西。
+   完整模式下搜索框留在文档流里、排在宫格上方（和 WeTab 一样），图标不会被它盖住。
+   两种摆放方式之间由 main.js 的 slideSearch() 做滑动过渡。 */
+body.minimal.search-fixed .search {
+  position: absolute;
+  /* --search-bottom 是视口高度的倍数，乘 1vh 得到实际距离。
+     再用 max() 兜一个下限：至少高过 Dock 上沿，不会被 Dock 盖住 */
+  bottom: max(calc(var(--search-bottom) * 1vh), calc(var(--dock-offset) * 1vh + 88px));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  z-index: 10;
+}
+
+/* 切换简洁 / 完整模式时搜索框要在两个位置之间滑动，由 main.js 临时加上这个类 */
+.search.search-sliding { transition: transform .42s cubic-bezier(.22, .8, .28, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .search.search-sliding { transition: none; }
+}
+
+body.no-search .search { display: none; }
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+  color: var(--panel-fg);
+}
+
+.search input::placeholder { color: var(--muted); }
+
+/* 浏览器开了「光标浏览」（F7）时，点搜索框以外的空白处，插入符会落到搜索框的边框、引擎按钮
+   和放大镜上，看起来像搜索框里多了一个位置画错的光标。简洁模式下宫格被隐藏，整页只剩搜索框
+   这一层文字，插入符没有别的地方可落，所以只有简洁模式看得出来。
+   把承载插入符的这几层设成不可选中，插入符就落不上去；输入框单独放行，打字和选词不受影响。 */
+#stage,
+.search,
+.engine-btn,
+.search-go { user-select: none; }
+
+.search input { user-select: text; }
+
+.engine-btn,
+.search-go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--search-h) - 14px);
+  border: 0;
+  border-radius: calc(var(--search-radius) - 7px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.engine-btn { padding: 0 10px; white-space: nowrap; font-size: 13.5px; }
+.search-go { width: calc(var(--search-h) - 14px); }
+
+.engine-btn:hover,
+.search-go:hover { background: rgba(128, 128, 128, .16); color: var(--panel-fg); }
+
+/* 引擎菜单挂在 body 下面而不是搜索框里面：
+   搜索框上有 backdrop-filter，会把自己变成一个层叠上下文，菜单放在里面的话 z-index 再高也出不来，
+   会被后面画的图标盖住。挂在 body 下面后它的 30 才是全局的，高于 Dock（20）和右上角按钮（25），
+   低于设置面板（60）。位置由 main.js 的 placeEngineMenu() 按引擎按钮算。 */
+/* 引擎菜单：按钮之间留一点空隙，两个选项不会紧挨成一块 */
+.engine-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  min-width: 180px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 14px;
+  background: var(--panel-solid);
+  color: var(--panel-fg);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .32);
+}
+
+.engine-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+
+.engine-menu button:hover,
+.engine-menu button.active { background: rgba(128, 128, 128, .18); }
+
+/* ---------- 搜索建议 ---------- */
+/* 和引擎菜单一样挂在 body 下面（理由见上面那段注释），位置由 main.js 的
+   placeSuggestList() 按搜索框算。z-index 比引擎菜单低一点，两者不会同时出现。
+   底色和描边完全复用搜索框那几个变量，两个面板看起来是一体的；
+   不铺实心色，否则会把它盖住的宫格挡成一片死板的白。 */
+.suggest-list {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 29;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  border-radius: var(--search-radius);
+  background: rgba(var(--panel-bg), var(--search-opacity));
+  color: var(--panel-fg);
+  border: 1px solid rgba(var(--on-wall-edge), calc(.12 * var(--search-fx)));
+  box-shadow: 0 10px 40px rgba(0, 0, 0, calc(var(--search-shadow) * 1.6));
+  backdrop-filter: blur(20px) saturate(1.3);
+  scrollbar-width: thin;
+}
+
+.suggest-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13.5px;
+  line-height: 1.4;
+  /* 关键词之外的部分淡一点，视觉上突出匹配到的词 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 鼠标悬停和键盘上下选中用同一个样式 */
+.suggest-item:hover,
+.suggest-item.active { background: rgba(128, 128, 128, .2); }
+
+.suggest-item b { font-weight: 600; }
+
+/* 输入框为空时显示的最近搜索：标题行加一个清空按钮 */
+.suggest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.suggest-clear {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.suggest-clear:hover { background: rgba(128, 128, 128, .2); color: var(--panel-fg); }
+
+/* ---------- 搜索框即时结果 ---------- */
+/* 网址、算式、单位换算、日期计算的结果条。和搜索建议一样挂在 body 下面，
+   底色、描边、阴影复用搜索框那几个变量，看起来是一体的。 */
+.instant {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: var(--search-radius);
+  background: rgba(var(--panel-bg), var(--search-opacity));
+  color: var(--panel-fg);
+  border: 1px solid rgba(var(--on-wall-edge), calc(.12 * var(--search-fx)));
+  box-shadow: 0 10px 40px rgba(0, 0, 0, calc(var(--search-shadow) * 1.6));
+  backdrop-filter: blur(20px) saturate(1.3);
+  font-size: 13.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+}
+
+.instant-body {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.instant-tag {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.instant-text {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.instant-hint {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- 宫格 ---------- */
+.grid-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 8px 28px;
+  scrollbar-width: thin;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), var(--icon-size));
+  gap: var(--grid-gap);
+  align-content: start;
+  justify-content: center;
+}
+
+.site {
+  width: var(--icon-size);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-radius: 14px;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.site-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 24%;
+  background: rgba(var(--on-wall-glass), .16);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+  backdrop-filter: blur(10px);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+
+.site:hover .site-icon,
+.site:focus-visible .site-icon {
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .28);
+}
+
+.site:focus-visible .site-icon { outline: 2px solid rgba(var(--on-wall), .85); outline-offset: 2px; }
+
+.site-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.site-icon .letter { font-size: calc(var(--icon-size) * .42); font-weight: 600; color: #fff; }
+
+.site-label {
+  max-width: calc(var(--icon-size) + 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.3;
+  text-shadow: 0 1px 4px var(--on-wall-shadow);
+}
+
+body.hide-labels .grid .site-label { display: none; }
+
+.site.dragging { opacity: .35; }
+.site.drop-into .site-icon { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.site-icon.folder-icon {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+  padding: 6px;
+  background: rgba(var(--on-wall-glass), .22);
+}
+
+.folder-icon .mini {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22%;
+  background: rgba(var(--on-wall-glass), .25);
+  background-size: cover;
+  background-position: center;
+  font-size: 11px;
+  color: rgb(var(--on-wall));
+}
+
+/* 退回成首字母的小格子：底色是按名字算的彩色块，字固定用白 */
+.folder-icon .mini.lettered { color: #fff; }
+
+/* 超过四个图标时的第四格：三个点 */
+.folder-icon .mini.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11%;
+}
+
+.folder-icon .mini.more i {
+  flex: none;
+  width: 11%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(var(--on-wall), .92);
+}
+
+.folder-icon .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.drop-marker {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: 24%;
+  border: 2px dashed rgba(var(--on-wall), .75);
+}
+
+.empty {
+  grid-column: 1 / -1;
+  padding: 26px 8px;
+  text-align: center;
+  font-size: 13.5px;
+  color: rgba(var(--on-wall), .88);
+  text-shadow: 0 1px 4px var(--on-wall-shadow);
+}
+
+.empty button { margin-top: 10px; }
+
+/* ---------- Dock ---------- */
+.dock-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* --dock-offset 是视口高度的倍数，乘 1vh 得到实际距离 */
+  bottom: calc(var(--dock-offset) * 1vh);
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--dock-gap);
+  padding: var(--dock-pad-y) var(--dock-pad-x);
+  max-width: calc(100vw - 24px);
+  border-radius: var(--dock-radius);
+  border: 1px solid rgba(var(--on-wall-edge), .14);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, var(--dock-shadow));
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  /* 弹出 / 收起的时长可在设置里调 */
+  transition:
+    transform var(--dock-anim) cubic-bezier(.2, .9, .25, 1),
+    opacity var(--dock-anim) ease,
+    width var(--dock-anim) ease;
+}
+
+.dock::-webkit-scrollbar { display: none; }
+
+/* 空 Dock 不能隐藏：那点露出来的壳就是拖拽落点，
+   没有它就没法把图标从宫格拖进 Dock（drag 的 locate() 要找到 .dock 元素） */
+
+/* 毛玻璃：均匀的半透明底 + 背景模糊 */
+.dock {
+  background: rgba(var(--panel-bg), var(--dock-opacity));
+  backdrop-filter: blur(20px);
+}
+
+.dock .site { width: auto; gap: 0; padding: 0; flex: none; }
+.dock .site-label { display: none; }
+
+/* 拖动副本挂到了 body 下面，拿不到上面 .dock 那套规则，这里补回来：
+   图标用 Dock 的尺寸、不显示文字、不收缩，否则会被 52px 的副本高度压扁。
+   拖拽开始时 dnd.js 会给来自 Dock 的副本加 .in-dock。 */
+.drag-ghost.in-dock { width: auto; gap: 0; padding: 0; }
+.drag-ghost.in-dock .site-label { display: none; }
+.drag-ghost.in-dock .site-icon {
+  width: var(--dock-icon);
+  height: var(--dock-icon);
+  flex: none;
+  border-radius: calc(var(--dock-icon) * .26);
+}
+
+.dock .site-icon {
+  width: var(--dock-icon);
+  height: var(--dock-icon);
+  border-radius: calc(var(--dock-icon) * .26);
+}
+
+.dock .drop-marker {
+  width: var(--dock-icon);
+  height: var(--dock-icon);
+  flex: none;
+  border-radius: calc(var(--dock-icon) * .26);
+}
+
+body.dock-hidden .dock {
+  transform: translateY(calc(100% + var(--dock-offset) * 1vh + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 调触发区时的可视提示：一条贴着底边的色带，顶边就是触发线 */
+.dock-zone {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 19;
+  pointer-events: none;
+  background: rgba(79, 140, 255, .2);
+  border-top: 2px dashed rgba(120, 170, 255, .95);
+}
+
+.dock-zone span {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: rgba(20, 22, 28, .9);
+  /* 底色是固定的深色，字不能跟着壁纸配色变，固定用白 */
+  color: #fff;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+body.zone-preview .dock {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---------- 右上角 ---------- */
+.topbar {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 25;
+  display: flex;
+  gap: 8px;
+}
+
+.topbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--on-wall-edge), .14);
+  background: rgba(var(--panel-bg), .45);
+  color: var(--panel-fg);
+  font-size: 13px;
+  cursor: pointer;
+  opacity: .78;
+  backdrop-filter: blur(12px);
+  transition: opacity .15s, background .15s;
+}
+
+.topbar button:hover { opacity: 1; background: rgba(var(--panel-bg), .7); }
+
+/* 两个图标默认只显示第一个（完整模式下显示单框）；JS 会按模式用 style.display 切换 */
+#ico-full { display: none; }
+
+/* ---------- 通用按钮 ---------- */
+.btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover { background: rgba(128, 128, 128, .14); }
+.btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.btn.danger { color: #ff6b6b; }
+.btn.mini { width: 28px; padding: 0; font-size: 13px; line-height: 1; }
+.btn:disabled { opacity: .35; cursor: default; }
+.btn:disabled:hover { background: transparent; }
+
+/* ---------- 浮层 ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, .38);
+}
+
+#modal { z-index: 80; }
+
+/* 拖文件夹里的图标往外走时，把面板调淡，露出底下的宫格和 Dock 好找落点 */
+body.drag-outside-folder #folder-panel { background: rgba(0, 0, 0, .08); }
+body.drag-outside-folder .folder-box { opacity: .28; }
+
+/* 文件夹面板：毛玻璃。底色比设置面板淡，让壁纸透上来 */
+.folder-box {
+  width: min(780px, 92vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 22px;
+  border-radius: 24px;
+  background: rgba(var(--panel-bg), .62);
+  color: var(--panel-fg);
+  border: 1px solid rgba(var(--on-wall-edge), .16);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .42);
+  backdrop-filter: blur(30px) saturate(1.4);
+}
+
+/* 顶上一条：左边文件夹名，右边重命名和关闭 */
+.folder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.folder-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-actions { display: flex; flex: none; gap: 8px; }
+
+/* 文件夹顶部的圆形图标按钮 */
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--panel-fg);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.icon-btn:hover { background: rgba(128, 128, 128, .18); }
+
+/* 关闭按钮悬停变红，跟删除类操作保持一致 */
+#folder-close:hover { color: #ff6b6b; border-color: rgba(255, 107, 107, .5); }
+
+.folder-grid {
+  overflow: auto;
+  padding: 4px 2px 2px;
+  /* 列数跟着面板宽度走，图标大了也不会溢出 */
+  grid-template-columns: repeat(auto-fill, var(--icon-size));
+  justify-content: start;
+}
+
+/* 宫格和文件夹末尾的「添加」格子：跟图标一样大，虚线框中间一个加号 */
+.tile-add {
+  width: var(--icon-size);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-radius: 14px;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tile-add-box {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  display: grid;
+  place-items: center;
+  border-radius: 24%;
+  border: 2px dashed rgba(var(--on-wall), .4);
+  background: rgba(var(--on-wall-glass), .1);
+  color: rgba(var(--on-wall), .85);
+  transition: transform .16s ease, background .16s ease, border-color .16s ease;
+}
+
+.tile-add:hover .tile-add-box,
+.tile-add:focus-visible .tile-add-box {
+  transform: translateY(-3px) scale(1.06);
+  background: rgba(var(--on-wall-glass), .2);
+  border-color: rgba(var(--on-wall), .72);
+}
+
+.tile-add:focus-visible .tile-add-box {
+  outline: 2px solid rgba(var(--on-wall), .85);
+  outline-offset: 2px;
+}
+
+.tile-add-box svg { width: 42%; height: 42%; }
+
+.tile-add .site-label { text-shadow: 0 1px 4px var(--on-wall-shadow); }
+
+/* ---------- 右键菜单 ---------- */
+.ctxmenu {
+  position: fixed;
+  z-index: 90;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--panel-solid);
+  color: var(--panel-fg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .36);
+}
+
+.ctxmenu button {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.ctxmenu button:hover { background: rgba(128, 128, 128, .18); }
+.ctxmenu button.danger { color: #ff6b6b; }
+.ctxmenu hr { margin: 4px 2px; border: 0; border-top: 1px solid var(--line); }
+
+/* ---------- 设置抽屉 ---------- */
+.settings {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(400px, 94vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-solid);
+  color: var(--panel-fg);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, .3);
+  backdrop-filter: blur(24px);
+  transform: translateX(102%);
+  transition: transform .24s cubic-bezier(.2, .8, .2, 1);
+}
+
+.settings.open { transform: none; }
+
+.settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 8px;
+}
+
+.settings header h2 { margin: 0; font-size: 17px; }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tabs button.active { background: rgba(128, 128, 128, .2); color: var(--panel-fg); }
+
+.settings-body { flex: 1; overflow-y: auto; padding: 10px 18px 30px; }
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-head h3 { margin: 0; font-size: 15px; }
+
+.page-head .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.row:last-child { border-bottom: 0; }
+/* 左边文字区至少要 200px 才肯换行，放不下时控件整体掉到下一行靠右；右边控件按内容定宽 */
+.row > div:first-child { flex: 1 1 200px; min-width: 0; }
+.row label { font-size: 13.5px; }
+.row .hint { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.row .ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; margin-left: auto; }
+.row .ctl .btn { white-space: nowrap; }
+
+.row input[type="range"] { width: 150px; accent-color: var(--accent); }
+
+.row output {
+  width: 54px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row input[type="text"],
+.row select {
+  height: 30px;
+  max-width: 190px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.row select option { color: #1c2026; }
+
+.switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(128, 128, 128, .38);
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .15s;
+}
+
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(18px); }
+
+.sec-title { margin: 16px 0 4px; font-size: 12px; color: var(--muted); }
+
+.wall-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.wall-item {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.wall-item.active { border-color: var(--accent); }
+
+.wall-item .del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .6);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.wall-item:hover .del { opacity: 1; }
+
+.engine-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.engine-row .name { flex: 1; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.engine-row .cur { color: var(--accent); font-size: 12px; }
+
+.stack { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+
+/* ---------- 对话框 ---------- */
+.modal-box {
+  width: min(440px, 92vw);
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--panel-solid);
+  color: var(--panel-fg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+}
+
+.modal-box h3 { margin: 0 0 14px; font-size: 16px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.field > span { font-size: 12.5px; color: var(--muted); }
+
+.field input[type="text"],
+.field select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.field select option { color: #1c2026; }
+
+.field input[type="color"] {
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+}
+
+.seg { display: flex; gap: 6px; }
+
+.seg button {
+  flex: 1;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.seg button.on { border-color: var(--accent); color: var(--accent); }
+
+.icon-line { display: flex; align-items: center; gap: 12px; }
+
+.icon-preview {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgba(128, 128, 128, .22);
+}
+
+.icon-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+.check-line { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+.modal-note { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+
+/* ---------- 提示条 ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 112px;
+  z-index: 100;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: rgba(20, 22, 28, .93);
+  color: #fff;
+  font-size: 13.5px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .36);
+}
+
+/* ---------- 便签 ---------- */
+/* 透明毛玻璃：不铺实心底色，让壁纸透上来。
+   透明度和模糊度由设置 → 便签控制，paint() 往元素上写这三个变量。
+   颜色不跟主题走而是跟壁纸走：便签是半透明浮层，主题是浅色但壁纸是深色时，
+   白色半透明底会变成一块灰，深色字压上去看不清。body.note-on-light 由 main.js
+   按壁纸明暗切换。默认按深色壁纸配：淡白底 + 浅色字。 */
+.note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--note-radius, 16px);
+  background: rgba(255, 255, 255, var(--note-opacity, .32));
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, var(--note-shadow, .34));
+  backdrop-filter: blur(var(--note-blur, 18px)) saturate(1.3);
+  color: #f2f5f9;
+}
+
+/* 壁纸是浅色的：换成深一点的底和深色字 */
+body.note-on-light .note {
+  background: rgba(20, 22, 28, var(--note-opacity, .32));
+  border-color: rgba(0, 0, 0, .18);
+  color: #16181d;
+}
+
+/* 折叠后只剩一条标题栏，高度交给内容撑开 */
+.note.collapsed { height: auto; }
+
+.note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
+  cursor: grab;
+}
+
+body.note-on-light .note-head { border-bottom-color: rgba(0, 0, 0, .12); }
+
+.note.collapsed .note-head { border-bottom: 0; }
+
+body.note-moving,
+body.note-moving .note-head { cursor: grabbing; }
+
+/* 拖动时不要让指针选中文字 */
+body.note-moving { user-select: none; }
+
+.note-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.note-title::placeholder { color: currentColor; opacity: .5; font-weight: 500; }
+
+.note-actions { display: flex; flex: none; gap: 2px; }
+
+.note-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: .6;
+  cursor: pointer;
+  transition: background .15s, opacity .15s, color .15s;
+}
+
+.note-btn:hover { background: rgba(128, 128, 128, .28); opacity: 1; }
+.note-del:hover { color: #ff6b6b; opacity: 1; }
+
+/* 固定按钮：钉住时图钉头由空心变实心，颜色不变，靠形状区分状态 */
+.note-pin.on { opacity: 1; }
+.note-pin.on .note-pin-head { fill: currentColor; }
+
+/* 固定后不能再拖，光标也就不是抓手了 */
+.note.pinned .note-head { cursor: default; }
+.note.pinned .note-grip { display: none; }
+
+.note-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.note-body::placeholder { color: currentColor; opacity: .5; }
+
+/* 右下角的改大小把手：两道斜线 */
+.note-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  opacity: .5;
+  background:
+    linear-gradient(135deg, transparent 46%, currentColor 46%, currentColor 54%, transparent 54%) 6px 6px / 6px 6px no-repeat,
+    linear-gradient(135deg, transparent 46%, currentColor 46%, currentColor 54%, transparent 54%) 11px 11px / 6px 6px no-repeat;
+}
+
+.note-grip:hover { opacity: .9; }
+
+/* 吸附参考线：拖动时对齐到其它便签的边就画一条。
+   平时 display:none，加了 .on 才显示，这样不用反复创建节点。
+   z-index 比便签低一点，免得盖住便签本身。 */
+.note-guide {
+  position: fixed;
+  display: none;
+  z-index: 14;
+  pointer-events: none;
+  background: #ffc247;
+  box-shadow: 0 0 6px rgba(255, 194, 71, .8);
+}
+
+.note-guide.on { display: block; }
+
+.note-guide.v { top: 0; bottom: 0; width: 1px; }
+.note-guide.h { left: 0; right: 0; height: 1px; }
