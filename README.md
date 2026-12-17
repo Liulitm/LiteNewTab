@@ -246,7 +246,7 @@ Dock 里还没有图标时，底部会留一小截空壳。那是拖拽落点：
 | `screenshot-settings-1280x800.png` | 设置页截图 |
 | `screenshot-permission-1280x800.png` | 宫格设置里的「读取网站图标」授权入口截图 |
 | `store-listing.md` | 商店名称、简介、详细描述、权限说明、数据使用披露与认证备注，可直接复制填写 |
-| `privacy-policy.md` / `privacy-policy.html` | 中文隐私政策，托管后把链接填到 Partner Center |
+| `privacy-policy.md` / `privacy-policy.html` | 中文隐私政策，已托管在 https://liulitm.github.io/LiteNewTab/store/privacy-policy.html |
 | `lite-new-tab-1.0.0.zip` | 直接上传到 Partner Center 的扩展包（只含运行文件，不含 store 和 README） |
 
 ## 目录结构

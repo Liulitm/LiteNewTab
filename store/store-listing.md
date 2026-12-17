@@ -2,6 +2,9 @@
 
 以下内容可直接复制到 Microsoft Partner Center 的 Edge 扩展提交页面。名称和简介如与当地语言版本要求不同，可只保留中文版本。
 
+隐私政策链接（Partner Center 的隐私政策栏填写这一项）：
+https://liulitm.github.io/LiteNewTab/store/privacy-policy.html
+
 ## 名称
 
 Lite New Tab
@@ -28,6 +31,14 @@ Lite New Tab 是一个轻量的新标签页扩展，只保留最常用的几样�
 ## 分类
 
 生产力 / 新标签页
+
+## 隐私政策
+
+https://liulitm.github.io/LiteNewTab/store/privacy-policy.html
+
+## 联系方式
+
+1017114828@qq.com
 
 ## 搜索关键词（如页面要求）
 
@@ -68,7 +79,7 @@ Lite New Tab 是一个轻量的新标签页扩展，只保留最常用的几样�
 - [x] 无远程脚本、无 `eval`、无内容脚本注入
 - [x] 300×300 商店图标：`store/logo-300x300.png`
 - [x] 1280×800 截图 3 张：`store/screenshot-*.png`
-- [x] 隐私政策：`store/privacy-policy.md` / `.html`（托管后填入链接）
+- [x] 隐私政策：`store/privacy-policy.md` / `.html`，已托管到 https://liulitm.github.io/LiteNewTab/store/privacy-policy.html
 - [x] 权限用途、数据披露、审核测试说明：本文档
 - [ ] 在 Partner Center 创建账号并提交扩展包（zip，根目录为 manifest.json）
 - [ ] 首次提交后等待认证；如需隐藏上架，把可见性设为 Hidden
