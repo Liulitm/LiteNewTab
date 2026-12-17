@@ -18,7 +18,7 @@ Lite New Tab
 Lite New Tab 是一个轻量的新标签页扩展，只保留最常用的几样东西：
 
 - 壁纸：自带多张渐变壁纸，也可以导入本地图片；可以定时换图或随机换图。
-- 搜索框：内置必应、Google、百度、DuckDuckGo，也可以添加自定义搜索引擎；支持搜索建议。
+- 搜索框：内置必应搜索，也可以切换其他搜索引擎或添加自定义搜索引擎；支持搜索建议。
 - 图标宫格：常用网站一目了然，可以添加网站、建文件夹、拖拽排序，也可以自己上传图标。
 - Dock：底部常驻或鼠标靠近才出现，放最常用的网站。
 - 便签：直接在主页上记临时事项，可以拖动、改大小、固定和收起，自动保存。
@@ -27,6 +27,23 @@ Lite New Tab 是一个轻量的新标签页扩展，只保留最常用的几样�
 所有设置、图标、便签和壁纸都保存在这台电脑本地，不需要注册账号，也没有服务器同步。设置页的「数据」里可以导出或导入备份压缩包，换电脑时一键迁移。
 
 默认安装时只申请本地存储和浏览器图标缓存权限，以及内置图标服务和搜索建议接口的域名权限。读取网站页面来查找网站声明的图标是可选权限，默认不开启；需要时到「设置 → 宫格 → 网站图标」点击授权，随时可以撤销。
+
+## 详细描述（英文）
+
+```
+Lite New Tab is a lightweight new tab extension that keeps only what you use most:
+
+- Wallpapers: built-in gradient wallpapers plus local image import. Rotate on a timer or shuffle randomly.
+- Search box: built-in Bing search plus other search engines, or add your own; supports search suggestions.
+- Icon grid: your favorite sites at a glance. Add sites, create folders, drag to reorder, or upload your own icons.
+- Dock: keep your most-used sites at the bottom, always visible or shown only when the cursor approaches.
+- Notes: write quick reminders right on the new tab page. Drag, resize, pin or collapse them; everything saves automatically.
+- Appearance: switch between full and compact modes, match colors to the wallpaper or system, or pick your own font.
+
+All settings, icons, notes and wallpapers stay on this computer. No account, no server sync. Export or import a backup archive from the Data section to move everything to a new PC.
+
+By default Lite New Tab requests only local storage, the browser's favicon cache and a few fixed domains for the built-in icon services and search suggestion APIs. Reading your site pages to find declared icons is an optional permission that is off by default; enable it from Settings > Grid > Site icons when you want it, and revoke it at any time.
+```
 
 ## 分类
 
