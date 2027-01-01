@@ -35,7 +35,16 @@ import {
 import { initSettings, toggleSettings, render as renderSettings, isSettingsOpen } from './settings.js';
 import { initNotes, createNote, refreshNotes, resetNotes, reloadNotes } from './notes.js';
 import { requestSuggest, cancelSuggest } from './suggest.js';
-import { interpretQuery, initHistory, getHistory, rememberSearch, clearHistory } from './quick.js';
+import {
+  interpretQuery,
+  initHistory,
+  getHistory,
+  rememberSearch,
+  clearHistory,
+  loadSearchDraft,
+  saveSearchDraft,
+  clearSearchDraft,
+} from './quick.js';
 import { idbPut, idbDelete } from './db.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,7 +76,7 @@ let wallLight = null;
 let bootColorKey = '';
 // 当前显示的即时结果（网址、算式、换算、日期）；null 表示没有
 let instant = null;
-// 启动时自动聚焦搜索框的那一下不弹搜索历史
+// 启动时自动聚焦搜索框的那一下不弹候选词、即时结果和搜索历史
 let quietFocus = false;
 
 // ---------- 外观 ----------
@@ -216,6 +225,24 @@ function renderEngineButton() {
   el.engineBtn.textContent = e ? e.name : '搜索';
 }
 
+// ---------- 保留搜索内容 ----------
+// 从搜索框跳走后，输入框里的文字留在这个标签页的会话里，回到 LiteNewTab 时恢复。
+function syncSearchDraft() {
+  saveSearchDraft(store.state.settings.search.keepQuery ? el.input.value : '');
+}
+
+function restoreSearchDraft() {
+  if (!store.state.settings.search.keepQuery) {
+    clearSearchDraft();
+    return;
+  }
+  const kept = loadSearchDraft();
+  if (!kept) return;
+  el.input.value = kept;
+  // 只先把即时结果算出来，不弹结果条；这样直接回车还是会按里面的内容打开网址或复制结果
+  instant = interpretQuery(kept);
+}
+
 function doSearch(text) {
   const q = (typeof text === 'string' ? text : el.input.value).trim();
   const e = currentEngine();
@@ -224,11 +251,22 @@ function doSearch(text) {
   hideInstant();
   if (!q) {
     openUrl(e.url.replace('%s', ''));
+    el.input.value = '';
+    clearSearchDraft();
     return;
   }
   if (store.state.settings.search.history) rememberSearch(q);
+  const keep = !!store.state.settings.search.keepQuery;
+  if (keep) {
+    // 点候选词时输入框里可能只打了半截，留下实际要搜的那句
+    el.input.value = q;
+    saveSearchDraft(q);
+  }
   openUrl(e.url.replace('%s', encodeURIComponent(q)));
-  el.input.value = '';
+  if (!keep) {
+    el.input.value = '';
+    clearSearchDraft();
+  }
 }
 
 // ---------- 搜索建议 ----------
@@ -320,8 +358,16 @@ function showInstant(r) {
 function runInstant() {
   if (!instant) return false;
   if (instant.kind === 'url') {
+    const keep = !!store.state.settings.search.keepQuery;
+    if (keep) {
+      el.input.value = el.input.value.trim();
+      saveSearchDraft(el.input.value);
+    }
     openUrl(instant.url);
-    el.input.value = '';
+    if (!keep) {
+      el.input.value = '';
+      clearSearchDraft();
+    }
     hideInstant();
     closeSuggest();
     return true;
@@ -893,6 +939,13 @@ function backgroundMenu(x, y) {
     'sep',
     { label: '新建便签', onClick: () => createNote({ x, y }) },
     'sep',
+    {
+      label: store.state.settings.minimal ? '切换到完整模式' : '切换到简洁模式',
+      onClick: () => {
+        setSetting('minimal', !store.state.settings.minimal);
+        afterSettingChange();
+      },
+    },
     { label: '打开设置', onClick: () => toggleSettings(true) },
   ]);
 }
@@ -1171,8 +1224,15 @@ async function main() {
   });
 
   // 搜索
-  el.input.addEventListener('input', refreshSearchAssist);
-  el.input.addEventListener('focus', refreshSearchAssist);
+  restoreSearchDraft();
+  el.input.addEventListener('input', () => {
+    syncSearchDraft();
+    refreshSearchAssist();
+  });
+  el.input.addEventListener('focus', () => {
+    // 启动时自动聚焦那一下不弹候选词、即时结果和历史
+    if (!quietFocus) refreshSearchAssist();
+  });
   // 点一下空输入框也把最近搜索亮出来（比如刚搜完、输入框已经聚焦着的情况）
   el.input.addEventListener('click', () => {
     if (instant || el.input.value.trim()) return;
@@ -1209,7 +1269,7 @@ async function main() {
     }
     if (e.key === 'Escape') {
       // 即时结果条开着时 Esc 先收起它，再按一次才处理候选词 / 失焦
-      if (instant) {
+      if (instant && !el.instant.hidden) {
         hideInstant();
         return;
       }
@@ -1311,7 +1371,7 @@ async function main() {
   // 设置和壁纸都就绪了，内容可以画了
   document.documentElement.classList.remove('booting');
 
-  // 新标签页打开后自动聚焦搜索框；这一下不弹搜索历史
+  // 新标签页打开后自动聚焦搜索框；这一下不弹候选词、即时结果和搜索历史
   setTimeout(() => {
     quietFocus = true;
     el.input.focus();

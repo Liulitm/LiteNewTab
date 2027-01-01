@@ -1,4 +1,4 @@
-// 搜索框的即时理解：网址直开、日期、单位换算、算式求值，以及本地搜索历史的读写。
+// 搜索框的即时理解：网址直开、日期、单位换算、算式求值，以及本地搜索历史和保留的搜索内容的读写。
 // 这里的判断只看输入本身，不发任何请求；看不懂就返回 null，交回给普通搜索建议。
 
 const HISTORY_KEY = 'searchHistory';
@@ -38,6 +38,33 @@ export function clearHistory() {
   history = [];
   try {
     chrome.storage.local.remove(HISTORY_KEY).catch(() => {});
+  } catch (e) {}
+}
+
+// ---------- 保留的搜索内容 ----------
+// 只存在当前标签页的会话里：从搜索框跳走再回来（同一个标签页后退也算）还能恢复，
+// 关掉标签页就清掉，新开的新标签页不会带上旧内容。
+const DRAFT_KEY = 'searchDraft';
+
+export function loadSearchDraft() {
+  try {
+    return sessionStorage.getItem(DRAFT_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function saveSearchDraft(value) {
+  try {
+    const v = String(value ?? '');
+    if (v) sessionStorage.setItem(DRAFT_KEY, v);
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch (e) {}
+}
+
+export function clearSearchDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
   } catch (e) {}
 }
 

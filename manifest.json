@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lite New Tab",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "一个干净的新标签页：壁纸、搜索框、图标宫格和 Dock，没有多余的小组件。",
   "permissions": ["storage", "favicon"],
   "host_permissions": [

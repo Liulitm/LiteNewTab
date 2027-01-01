@@ -5,7 +5,7 @@ import { exportBackup, importBackup } from './backup.js';
 import { DEFAULT_SETTINGS, DEFAULT_ENGINES, uid } from './defaults.js';
 import { wallpaperList, wallpaperCss, addImageWallpaper, removeWallpaper, restoreGradientPresets, loadWallpapers, ensureGradientPresets } from './wallpaper.js';
 import { btn, toast, confirmDialog, showModal, textInput, fieldEl } from './ui.js';
-import { clearHistory } from './quick.js';
+import { clearHistory, clearSearchDraft } from './quick.js';
 import { hasAllSiteAccess, requestSiteAccess, revokeSiteAccess } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -327,6 +327,15 @@ function search(body) {
   section(body, '显示');
   body.appendChild(row('显示搜索框', switchCtl('search.show', () => refreshGrid())));
   body.appendChild(row('显示引擎按钮', switchCtl('search.showEngine', () => refreshGrid())));
+  body.appendChild(
+    row(
+      '保留搜索内容',
+      switchCtl('search.keepQuery', (on) => {
+        if (!on) clearSearchDraft();
+      }),
+      '从搜索框搜索或打开网址后，回到这个新标签页时输入框里还留着刚才的内容；关掉则跳转后清空'
+    )
+  );
   body.appendChild(
     row(
       '搜索建议',
